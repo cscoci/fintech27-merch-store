@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fintech'27 Merch Store</title>
+<meta name="description" content="A walkthrough of the Fintech'27 Merch Store: a web app where club members order merch, pay through Stripe Checkout, and pick it up in person. Built with Next.js, SQLite and Stripe.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#faf9f6,#141312);--card:light-dark(#fff,#1d1c1a);--ink:light-dark(#1c1917,#f2efe9);--soft:light-dark(#57534e,#b5afa6);--line:light-dark(#e7e5e4,#2e2c29);--deep:#1c1917;--pay:#635bff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Geist,system-ui,sans-serif;overflow-x:clip}
+img{max-width:100%;height:auto;display:block}
+a{color:inherit}
+.band{padding:clamp(32px,5vw,72px) max(5vw,16px)}
+.wrap{max-width:1180px;margin:0 auto}
+h1,h2,h3{line-height:1.08;margin:0;font-weight:600;letter-spacing:-.02em}
+h1{font-size:clamp(36px,5.5vw,56px)}
+h2{font-size:clamp(28px,3.6vw,40px)}
+h3{font-size:19px;letter-spacing:-.01em}
+p{margin:0}
+.lede{font-size:clamp(17px,1.6vw,20px);color:var(--soft);max-width:60ch;margin-top:16px}
+.note{font-size:14px;color:var(--soft);margin-top:14px}
+.note b{color:var(--ink);font-weight:600}
+
+/* Hero */
+header.band{padding-bottom:0}
+.hero{display:grid;gap:clamp(28px,4vw,56px);grid-template-columns:minmax(0,5fr) minmax(0,7fr);align-items:center}
+.facts{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px;padding:0;list-style:none}
+.facts li{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 14px;font-size:14px}
+
+/* Browser frame around screenshots */
+.shot{border-radius:14px;overflow:hidden;background:var(--card);border:1px solid var(--line);box-shadow:0 30px 60px -30px rgba(28,25,23,.35)}
+.shot .bar{display:flex;align-items:center;gap:6px;padding:10px 14px;border-bottom:1px solid var(--line);font:500 12px/1 "Geist Mono",monospace;color:var(--soft)}
+.shot .bar i{width:10px;height:10px;border-radius:50%;background:var(--line)}
+.shot .bar span{margin-left:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Walkthrough */
+.dark{background:var(--deep);color:#f5f2ec}
+.dark .lede{color:#b5afa6}
+.steps{display:flex;gap:8px;flex-wrap:wrap;margin:32px 0 24px;padding:0;list-style:none}
+.steps button{font:inherit;font-size:15px;color:#d6d3d1;background:transparent;border:1px solid #44403c;border-radius:999px;padding:10px 18px;min-height:44px;cursor:pointer}
+.steps button[aria-selected=true]{background:#f5f2ec;color:#1c1917;border-color:#f5f2ec}
+.steps button:focus-visible{outline:3px solid var(--pay);outline-offset:2px}
+.stage{display:grid;gap:clamp(24px,4vw,48px);grid-template-columns:minmax(0,8fr) minmax(0,4fr);align-items:start}
+.dark .shot{border-color:#44403c;background:#fff}
+.dark .shot .bar{background:#f5f5f4;color:#78716c;border-color:#e7e5e4}
+.cap h3{font-size:24px}
+.cap p{color:#d6d3d1;margin-top:12px}
+.cap ul{margin:16px 0 0;padding-left:18px;color:#b5afa6}
+.cap li{margin-top:6px}
+.tag{display:inline-block;margin-top:18px;font-size:13px;padding:4px 10px;border-radius:6px;background:#2a2725;color:#e7e5e4}
+.tag.stripe{background:var(--pay);color:#fff}
+.nav{display:flex;gap:10px;margin-top:24px}
+.nav button{font:inherit;font-size:15px;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid #44403c;background:transparent;color:#f5f2ec;cursor:pointer}
+.nav button:disabled{opacity:.35;cursor:default}
+
+/* Payment flow diagram */
+.flow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-top:36px;counter-reset:n}
+.flow div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+.flow div.st{border-color:var(--pay);box-shadow:inset 0 0 0 1px var(--pay)}
+.flow b{display:block;font-weight:600}
+.flow small{display:block;color:var(--soft);font-size:14px;margin-top:6px;line-height:1.45}
+.flow em{font-style:normal;font-size:13px;color:var(--pay);font-weight:600}
+
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(24px,4vw,56px);margin-top:36px}
+.grid2 h3{margin-bottom:8px}
+.grid2 p{color:var(--soft)}
+.stack{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:36px}
+.stack div{border-top:2px solid var(--ink);padding-top:12px}
+.stack b{display:block}
+.stack span{color:var(--soft);font-size:15px}
+footer{border-top:1px solid var(--line);font-size:14px;color:var(--soft)}
+
+@media(max-width:900px){.hero,.stage{grid-template-columns:minmax(0,1fr)}.flow{grid-template-columns:minmax(0,1fr)}.stack{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.grid2,.stack{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+
+<header class="band">
+  <div class="wrap hero">
+    <div>
+      <h1>Fintech'27 Merch Store</h1>
+      <p class="lede">A web app I built so MIT Sloan Fintech Club members can order merch online, pay by card through Stripe, and pick it up in person.</p>
+      <ul class="facts">
+        <li>Online ordering</li>
+        <li>Stripe Checkout</li>
+        <li>Pickup codes</li>
+        <li>Admin dashboard</li>
+      </ul>
+      <p class="note"><b>Demo page.</b> These are screenshots of the working app running with Stripe in test mode. Nothing on this page can be ordered or paid for.</p>
+    </div>
+    <figure class="shot" style="margin:0">
+      <div class="bar"><i></i><i></i><i></i><span>Fintech'27 Merch Store</span></div>
+      <img src="shop.jpg" width="1092" height="682" alt="The store's shop page: product cards for a T-shirt, a black quarter-zip with an embroidered club logo, and a tumbler, with an order summary and checkout button on the right">
+    </figure>
+  </div>
+</header>
+
+<section class="band dark" style="margin-top:clamp(40px,6vw,88px)" id="walkthrough">
+  <div class="wrap">
+    <h2>One order, start to finish</h2>
+    <p class="lede">A member picks merch, pays on Stripe's secure page, gets a pickup code, and the club hands it over.</p>
+    <ul class="steps" role="tablist" id="tabs"></ul>
+    <div class="stage">
+      <figure class="shot" style="margin:0">
+        <div class="bar"><i></i><i></i><i></i><span id="url"></span></div>
+        <img id="img" width="1092" height="682" alt="">
+      </figure>
+      <div class="cap" id="cap" aria-live="polite">
+        <h3 id="title"></h3>
+        <p id="text"></p>
+        <ul id="points"></ul>
+        <span class="tag" id="tag"></span>
+        <div class="nav">
+          <button id="prev" type="button">Previous</button>
+          <button id="next" type="button">Next</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>How a payment is confirmed</h2>
+    <p class="lede">The app never sees card numbers, and an order only counts as paid after Stripe confirms it.</p>
+    <div class="flow">
+      <div><em>Store</em><b>Prices from the database</b><small>The server works out the total itself, so prices can't be changed in the browser.</small></div>
+      <div><em>Store</em><b>Creates a Checkout Session</b><small>The order is saved as pending and the buyer is sent to Stripe.</small></div>
+      <div class="st"><em>Stripe</em><b>Takes the card</b><small>Stripe's hosted page handles card details, in US dollars.</small></div>
+      <div><em>Store</em><b>Checks with Stripe</b><small>On return, the server looks the session up with Stripe and compares the amount paid to the order total.</small></div>
+      <div class="st"><em>Stripe</em><b>Signed webhook</b><small>Stripe also calls the app directly, with a signature that is verified, in case the buyer closes the tab.</small></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" style="padding-top:0">
+  <div class="wrap">
+    <h2>Decisions behind it</h2>
+    <div class="grid2">
+      <div><h3>Hosted checkout instead of a card form</h3><p>Sending buyers to Stripe keeps card data entirely off the app, which avoids handling sensitive payment information.</p></div>
+      <div><h3>Pickup instead of shipping</h3><p>Orders collect only a name and email. A short pickup code replaces addresses, and the admin page totals what to bring.</p></div>
+      <div><h3>A practice mode that switches itself off</h3><p>The app was built and tested with a fake checkout first. Once a Stripe key is set, free "practice" payments are disabled.</p></div>
+      <div><h3>Editable without code</h3><p>Club officers can change prices, add items, upload photos and mark pickups from a password-protected admin page.</p></div>
+    </div>
+    <div class="stack">
+      <div><b>Next.js 16 + React 19</b><span>Pages and server code</span></div>
+      <div><b>Tailwind CSS</b><span>Styling</span></div>
+      <div><b>TypeScript</b><span>Throughout</span></div>
+      <div><b>SQLite + Drizzle ORM</b><span>Products, photos and orders</span></div>
+      <div><b>Stripe Checkout</b><span>Payments and webhooks</span></div>
+      <div><b>Server Actions</b><span>Cart, checkout and admin forms</span></div>
+    </div>
+  </div>
+</section>
+
+<footer class="band">
+  <div class="wrap">Fintech'27 Merch Store · screenshots from the app running locally with Stripe in test mode.</div>
+</footer>
+
+<script>
+{
+  const steps = [
+    { tab: "1. Choose", url: "localhost:3456", img: "shop.jpg",
+      title: "Choose merch",
+      text: "Members add items with + and − and see the total update as they go.",
+      points: ["Product photos uploaded by club officers", "Name and email for pickup, no address", "Prices always come from the server"],
+      tag: "Store",
+      alt: "Shop page with a quarter-zip in the cart and a $65 total" },
+    { tab: "2. Pay", url: "checkout.stripe.com", img: "stripe.jpg",
+      title: "Pay on Stripe",
+      text: "Checkout sends the member to Stripe's own secure payment page.",
+      points: ["Card, Apple Pay and other methods from Stripe", "Card details never reach the store", "Charged in US dollars"],
+      tag: "Stripe", stripe: true,
+      alt: "Stripe Checkout in sandbox mode showing a $65.00 quarter-zip and a card form" },
+    { tab: "3. Pickup code", url: "localhost:3456/order/63E33CD8", img: "pickup.jpg",
+      title: "Get a pickup code",
+      text: "After Stripe confirms the payment, the member sees a code to show at pickup.",
+      points: ["Payment checked with Stripe before this page appears", "Each order gets a random code", "Shown in test mode with a sample buyer"],
+      tag: "Store",
+      alt: "Confirmation page reading Payment received, Thanks Test Buyer, with pickup code 63E33CD8" },
+    { tab: "4. Hand out", url: "localhost:3456/admin", img: "admin.jpg",
+      title: "Hand it out",
+      text: "Officers log in to see paid orders, what to bring, and who has collected.",
+      points: ["Totals of items waiting for pickup", "One click marks an order picked up", "Edit prices, items and photos"],
+      tag: "Admin",
+      alt: "Admin dashboard with paid orders, revenue, items to hand out and an orders table" }
+  ];
+  const $ = (id) => document.getElementById(id);
+  const tabs = $("tabs");
+  tabs.innerHTML = steps.map((s, i) =>
+    `<li role="presentation"><button role="tab" type="button" id="tab${i}" data-i="${i}">${s.tab}</button></li>`).join("");
+  let cur = 0;
+  function show(i) {
+    cur = i;
+    const s = steps[i];
+    $("img").src = s.img;
+    $("img").alt = s.alt;
+    $("url").textContent = s.url;
+    $("title").textContent = s.title;
+    $("text").textContent = s.text;
+    $("points").innerHTML = s.points.map((p) => `<li>${p}</li>`).join("");
+    $("tag").textContent = s.tag;
+    $("tag").className = "tag" + (s.stripe ? " stripe" : "");
+    tabs.querySelectorAll("button").forEach((b, j) => b.setAttribute("aria-selected", j === i));
+    $("prev").disabled = i === 0;
+    $("next").disabled = i === steps.length - 1;
+  }
+  tabs.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) show(+b.dataset.i); });
+  $("prev").addEventListener("click", () => show(Math.max(0, cur - 1)));
+  $("next").addEventListener("click", () => show(Math.min(steps.length - 1, cur + 1)));
+  tabs.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowRight") { show(Math.min(steps.length - 1, cur + 1)); $("tab" + cur).focus(); }
+    if (e.key === "ArrowLeft") { show(Math.max(0, cur - 1)); $("tab" + cur).focus(); }
+  });
+  steps.forEach((s) => { const im = new Image(); im.src = s.img; });
+  show(0);
+}
+</script>
+</body>
+</html>
