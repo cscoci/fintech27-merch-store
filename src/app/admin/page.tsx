@@ -87,13 +87,25 @@ async function Dashboard() {
         <h2 className="font-medium">Products &amp; prices</h2>
         <div className="mt-3 space-y-3">
           {allProducts.map((p) => (
-            <form key={p.id} action={saveProduct} className="flex flex-wrap items-center gap-2">
+            <form key={p.id} action={saveProduct} className="flex flex-wrap items-center gap-2 border-b border-stone-100 pb-3">
               <input type="hidden" name="id" value={p.id} />
+              {p.imageVersion ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={`/product-image/${p.id}?v=${p.imageVersion}`} alt="" className="h-12 w-12 rounded-md border border-stone-200 bg-white object-contain" />
+              ) : (
+                <span className="flex h-12 w-12 items-center justify-center rounded-md bg-stone-100 text-xs text-stone-400">No photo</span>
+              )}
               <input name="name" defaultValue={p.name} required aria-label="Name" className={`${input} w-36`} />
               <input name="description" defaultValue={p.description} aria-label="Description" className={`${input} w-56`} />
               <span className="text-sm text-stone-500">$</span>
               <input name="price" defaultValue={(p.priceCents / 100).toFixed(2)} inputMode="decimal" aria-label="Price in dollars" className={`${input} w-20`} />
               <label className="flex items-center gap-1 text-sm"><input type="checkbox" name="active" defaultChecked={p.active} /> On sale</label>
+              <label className="text-sm text-stone-600">{p.imageVersion ? "Replace photo" : "Add photo"}
+                <input type="file" name="photo" accept="image/jpeg,image/png,image/webp,image/gif" className="ml-2 w-52 text-xs" />
+              </label>
+              {p.imageVersion ? (
+                <label className="flex items-center gap-1 text-sm text-stone-600"><input type="checkbox" name="removePhoto" /> Remove photo</label>
+              ) : null}
               <button className="rounded-lg border border-stone-300 px-3 py-1.5 text-sm hover:bg-stone-100">Save</button>
             </form>
           ))}
@@ -103,9 +115,12 @@ async function Dashboard() {
           <input name="description" placeholder="Description" className={`${input} w-56`} />
           <span className="text-sm text-stone-500">$</span>
           <input name="price" placeholder="0.00" required inputMode="decimal" aria-label="Price in dollars" className={`${input} w-20`} />
+          <label className="text-sm text-stone-600">Photo
+            <input type="file" name="photo" accept="image/jpeg,image/png,image/webp,image/gif" className="ml-2 w-52 text-xs" />
+          </label>
           <button className="rounded-lg bg-stone-900 px-3 py-1.5 text-sm text-white">Add item</button>
         </form>
-        <p className="mt-2 text-xs text-stone-400">Prices between $0.50 and $10,000 (Stripe&apos;s minimum is $0.50).</p>
+        <p className="mt-2 text-xs text-stone-400">Prices between $0.50 and $10,000 (Stripe&apos;s minimum is $0.50). Photos: JPG, PNG, WebP or GIF, up to 5 MB. Choose a photo, then click Save.</p>
       </section>
     </div>
   );

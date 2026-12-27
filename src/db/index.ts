@@ -36,6 +36,23 @@ sqlite.exec(`
   );
 `);
 
+// Photo support (added after launch): add the column/table if missing.
+const productCols = sqlite.prepare("PRAGMA table_info(products)").all() as { name: string }[];
+if (!productCols.some((c) => c.name === "image_version")) {
+  sqlite.exec("ALTER TABLE products ADD COLUMN image_version INTEGER");
+}
+const orderCols = sqlite.prepare("PRAGMA table_info(orders)").all() as { name: string }[];
+if (!orderCols.some((c) => c.name === "stripe_session_id")) {
+  sqlite.exec("ALTER TABLE orders ADD COLUMN stripe_session_id TEXT");
+}
+sqlite.exec(`
+  CREATE TABLE IF NOT EXISTS product_images (
+    product_id INTEGER PRIMARY KEY,
+    data BLOB NOT NULL,
+    content_type TEXT NOT NULL
+  );
+`);
+
 // Seed placeholder products the first time.
 const { n } = sqlite.prepare("SELECT COUNT(*) AS n FROM products").get() as { n: number };
 if (n === 0) {

@@ -3,11 +3,24 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getOrderByCode } from "@/lib/orders";
 import { formatMoney } from "@/lib/money";
+import { confirmSession } from "@/lib/stripe";
 
-async function Confirmation({ params }: { params: Promise<{ code: string }> }) {
+async function Confirmation({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ code: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const { code } = await params;
-  const order = await getOrderByCode(code);
+  const { session_id } = await searchParams;
+  let order = await getOrderByCode(code);
   if (!order) notFound();
+
+  // Back from Stripe: ask Stripe directly whether this order was paid.
+  if (order.status === "pending" && typeof session_id === "string") {
+    if (await confirmSession(session_id)) order = (await getOrderByCode(code))!;
+  }
 
   if (order.status === "pending") {
     return (
@@ -45,7 +58,7 @@ export default function OrderPage(props: PageProps<"/order/[code]">) {
   return (
     <div className="mx-auto max-w-md px-6 py-16">
       <Suspense fallback={<p className="text-stone-400">Loading…</p>}>
-        <Confirmation params={props.params} />
+        <Confirmation params={props.params} searchParams={props.searchParams} />
       </Suspense>
     </div>
   );

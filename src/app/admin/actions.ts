@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
-import { orders, products } from "@/db/schema";
+import { orders, productImages, products } from "@/db/schema";
 import { clearAdminCookie, isAdmin, passwordMatches, setAdminCookie } from "@/lib/admin-auth";
 
 export type LoginState = { error?: string };
@@ -31,6 +31,21 @@ function parsePrice(value: FormDataEntryValue | null) {
   return Math.round(dollars * 100);
 }
 
+const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+
+// Saves an uploaded photo for a product, if one was chosen. Returns the new image version or undefined.
+async function savePhoto(productId: number, file: FormDataEntryValue | null) {
+  if (!(file instanceof File) || file.size === 0) return undefined;
+  if (file.size > MAX_PHOTO_BYTES || !PHOTO_TYPES.includes(file.type)) return undefined;
+  const data = Buffer.from(await file.arrayBuffer());
+  await db
+    .insert(productImages)
+    .values({ productId, data, contentType: file.type })
+    .onConflictDoUpdate({ target: productImages.productId, set: { data, contentType: file.type } });
+  return Date.now();
+}
+
 export async function saveProduct(formData: FormData) {
   await requireAdmin();
   const id = Number(formData.get("id"));
@@ -39,7 +54,15 @@ export async function saveProduct(formData: FormData) {
   const priceCents = parsePrice(formData.get("price"));
   const active = formData.get("active") === "on";
   if (!name || priceCents === null) return;
-  await db.update(products).set({ name, description, priceCents, active }).where(eq(products.id, id));
+  let imageVersion: number | null | undefined = await savePhoto(id, formData.get("photo"));
+  if (imageVersion === undefined && formData.get("removePhoto") === "on") {
+    await db.delete(productImages).where(eq(productImages.productId, id));
+    imageVersion = null;
+  }
+  await db
+    .update(products)
+    .set({ name, description, priceCents, active, ...(imageVersion !== undefined && { imageVersion }) })
+    .where(eq(products.id, id));
   revalidatePath("/", "layout");
 }
 
@@ -49,7 +72,12 @@ export async function addProduct(formData: FormData) {
   const description = String(formData.get("description") ?? "").trim();
   const priceCents = parsePrice(formData.get("price"));
   if (!name || priceCents === null) return;
-  await db.insert(products).values({ name, description, priceCents, active: true });
+  const [created] = await db
+    .insert(products)
+    .values({ name, description, priceCents, active: true })
+    .returning({ id: products.id });
+  const imageVersion = await savePhoto(created.id, formData.get("photo"));
+  if (imageVersion) await db.update(products).set({ imageVersion }).where(eq(products.id, created.id));
   revalidatePath("/", "layout");
 }
 

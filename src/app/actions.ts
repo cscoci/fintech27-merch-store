@@ -6,6 +6,8 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { orders, products, type OrderItem } from "@/db/schema";
+import { createCheckoutSession, stripeEnabled } from "@/lib/stripe";
+import { getOrderByCode } from "@/lib/orders";
 
 export type CheckoutState = { error?: string };
 
@@ -50,12 +52,31 @@ export async function startCheckout(_prev: CheckoutState, formData: FormData): P
     createdAt: new Date(),
   });
 
-  redirect(`/checkout/${code}`);
+  if (!stripeEnabled()) redirect(`/checkout/${code}`);
+
+  // Real payments: send the shopper to Stripe's hosted checkout page.
+  let url: string;
+  try {
+    url = await createCheckoutSession((await getOrderByCode(code))!);
+  } catch (err) {
+    console.error("Stripe checkout failed", err);
+    return { error: "Couldn't start payment. Please try again in a moment." };
+  }
+  redirect(url);
+}
+
+// Re-open Stripe Checkout for an order that wasn't paid (e.g. the shopper hit Back on Stripe).
+export async function payWithStripe(code: string) {
+  const order = await getOrderByCode(code);
+  if (!order || order.status !== "pending") redirect(`/order/${code}`);
+  redirect(await createCheckoutSession(order));
 }
 
 // PRACTICE ONLY: marks the order paid without charging anything.
 // Phase 2 replaces this with Stripe Checkout + a webhook.
 export async function completePracticePayment(code: string) {
+  // Once Stripe is set up, free "practice" payments must never be possible.
+  if (stripeEnabled()) throw new Error("Practice payments are disabled when Stripe is configured");
   await db
     .update(orders)
     .set({ status: "paid", paidAt: new Date() })

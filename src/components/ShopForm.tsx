@@ -20,9 +20,15 @@ export default function ShopForm({ products }: { products: Product[] }) {
       <div className="grid gap-4 sm:grid-cols-2">
         {products.map((p) => (
           <div key={p.id} className="rounded-xl border border-stone-200 bg-white p-5">
-            <div className="flex aspect-[4/3] items-center justify-center rounded-lg bg-stone-100 text-4xl font-semibold text-stone-300">
-              {p.name.slice(0, 1)}
-            </div>
+            {p.imageVersion ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={`/product-image/${p.id}?v=${p.imageVersion}`} alt={p.name}
+                className="aspect-[4/3] w-full rounded-lg bg-white object-contain" />
+            ) : (
+              <div className="flex aspect-[4/3] items-center justify-center rounded-lg bg-stone-100 text-4xl font-semibold text-stone-300">
+                {p.name.slice(0, 1)}
+              </div>
+            )}
             <div className="mt-4 flex items-start justify-between gap-2">
               <div>
                 <h2 className="font-medium">{p.name}</h2>
